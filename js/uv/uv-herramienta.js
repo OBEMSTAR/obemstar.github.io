@@ -56,13 +56,13 @@ async function recibir(d) {
   if (d.tipo === "hecho") {
     hecho = d; fase("hecho"); estado("UVs LISTAS.");
     const oc = d.atlas.map((a) => a.ocupacion), med = oc.reduce((a, b) => a + b, 0) / oc.length;
-    $(".uv-datos").insertAdjacentHTML("beforeend", [["ISLAS", num(d.islas)], [d.atlas.length > 1 ? `TEXTURA USADA (MEDIA DE ${d.atlas.length})` : "TEXTURA USADA", Math.round(med * 100) + " %"], ["ESTIRÓN MEDIO", (d.estiron * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %"], ...(d.derecho === null ? [] : [["SUPERFICIE DEL DERECHO", Math.round(d.derecho * 100) + " %"]])].map(([a, b]) => `<li class="uv-res"><span>${a}</span><span>${b}</span></li>`).join(""));
+    $(".uv-datos").insertAdjacentHTML("beforeend", [["ISLAS", num(d.islas)], [d.atlas.length > 1 ? `TEXTURA USADA (MEDIA DE ${d.atlas.length})` : "TEXTURA USADA", Math.round(med * 100) + " %"], ["ESTIRÓN MEDIO", (d.estiron * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %"]].map(([a, b]) => `<li class="uv-res"><span>${a}</span><span>${b}</span></li>`).join(""));
     const s = $("#uv-mapa"); s.innerHTML = d.atlas.map((a) => `<option value="${a.grupo}">${esc(info.piezas[a.grupo]?.nombre || "")}</option>`).join("");
     s.hidden = d.atlas.length < 2;
     pintarMapa($(".uv-mapa canvas"), 1024, d.atlas[0].grupo, true);
     $(".uv-bajar").textContent = `Descargar ${info.extension.toUpperCase()} ›`;
     $(".uv-bajar-obj").hidden = !info.convertir; $(".uv-nota-stl").hidden = !info.convertir;
-    if (visor) { visor.uvs(d); modo(estiloHecho === "pintado" ? "trazos" : "cuadros"); }
+    if (visor) { visor.uvs(d); modo("cuadros"); }
   }
   if (d.tipo === "archivo") { bajar(d.blob, d.nombre); estado("ARCHIVO GENERADO: " + d.nombre); }
 }

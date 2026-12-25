@@ -287,11 +287,12 @@ El recuadro de `modelado.html` crea UVs nuevas para archivos STL, FBX y OBJ. Fun
 | `js/uv/uv-visor.js` | Vista 3D con textura de cuadros |
 | `js/uv/uv-worker.js` | Ejecuta el cálculo en segundo plano |
 | `js/uv/uv-motor.js` | Corta, aplana y empaqueta las UVs |
+| `js/uv/uv-partes.js` | Estilo Hand painted: partes, simetría y loops |
 | `js/uv/uv-formatos.js` | Lee y escribe STL, FBX y OBJ |
 | `js/uv/lib/` | Librerías de terceros con licencia MIT (three.js y fflate) |
 | `css/uv.css` | Estilos del recuadro |
 
 - **Solo funciona en la web publicada**, no abriendo `modelado.html` con doble clic (los navegadores lo bloquean).
 - En FBX y OBJ solo se sustituye el primer canal de UVs. Las tangentes del FBX se eliminan para que Unreal las recalcule.
-- **Estilo Hand painted:** islas grandes orientadas como el modelo, tubos rectos y cortes en zonas poco visibles. Da por hecho que el modelo mira a +Z (o a −Y si es Z arriba). Se ajusta en `uv-motor.js` (`pintado`).
-- Si cambias algún archivo de `js/uv/`, sube también el número `?v=` de `modelado.html`.
+- **Estilo Hand painted** (`uv-partes.js`): busca la simetría, separa las partes siguiendo los anillos de quads y une el resto sin estirar la textura. Da por hecho que el modelo mira a +Z (o a −Y si es Z arriba). La tolerancia al estirón está en `uv-motor.js` (`pintado`).
+- Si cambias algún archivo de `js/uv/`, cambia también el número `?v=` en `modelado.html` y en los `import` de `js/uv/`.

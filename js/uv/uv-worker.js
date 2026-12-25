@@ -1,6 +1,6 @@
 /* OBEMSTAR · Trabajo pesado en segundo plano, para que la web no se congele. */
-import { leer } from "./uv-formatos.js";
-import { construirMalla, hacerUVs } from "./uv-motor.js";
+import { leer } from "./uv-formatos.js?v=20261225c";
+import { construirMalla, hacerUVs } from "./uv-motor.js?v=20261225c";
 
 const MAX_TRI = 500000;
 let modelo = null, malla = null, nombre = "", res = null;

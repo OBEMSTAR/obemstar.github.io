@@ -6,7 +6,7 @@
    El formato STL no puede guardar UVs, así que se convierte a FBX u OBJ.
    ========================================================================== */
 import { unzlibSync, zlibSync } from "./lib/fflate.js";
-import { soldar } from "./uv-motor.js";
+import { soldar } from "./uv-motor.js?v=20261225c";
 
 const err = (t) => { throw new Error(t); };
 const latin = (b) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; };
