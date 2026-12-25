@@ -293,4 +293,5 @@ El recuadro de `modelado.html` crea UVs nuevas para archivos STL, FBX y OBJ. Fun
 
 - **Solo funciona en la web publicada**, no abriendo `modelado.html` con doble clic (los navegadores lo bloquean).
 - En FBX y OBJ solo se sustituye el primer canal de UVs. Las tangentes del FBX se eliminan para que Unreal las recalcule.
+- **Estilo Hand painted:** islas grandes orientadas como el modelo, tubos rectos y cortes en zonas poco visibles. Da por hecho que el modelo mira a +Z (o a −Y si es Z arriba). Se ajusta en `uv-motor.js` (`pintado`).
 - Si cambias algún archivo de `js/uv/`, sube también el número `?v=` de `modelado.html`.

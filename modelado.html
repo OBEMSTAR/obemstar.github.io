@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Michroma&family=VT323&display=swap">
   <link rel="stylesheet" href="css/estilo.css?v=20261108b">
-  <link rel="stylesheet" href="css/uv.css?v=20261225a">
+  <link rel="stylesheet" href="css/uv.css?v=20261225b">
 </head>
 <body data-pagina="modelado" data-modulo="modelado">
 
@@ -49,17 +49,19 @@
           <div>
             <div class="uv-visor"></div>
             <div class="filtros uv-modos" role="group" aria-label="Vista del modelo">
-              <button type="button" data-modo="cuadros" aria-pressed="true">CUADROS</button><button type="button" data-modo="islas" aria-pressed="false">ISLAS</button><button type="button" data-modo="modelo" aria-pressed="false">MODELO</button>
+              <button type="button" data-modo="cuadros" aria-pressed="true">CUADROS</button><button type="button" data-modo="trazos" aria-pressed="false">TRAZOS</button><button type="button" data-modo="islas" aria-pressed="false">ISLAS</button><button type="button" data-modo="modelo" aria-pressed="false">MODELO</button>
             </div>
           </div>
           <div class="uv-mapa"><canvas width="8" height="8" role="img" aria-label="Mapa de UVs"></canvas><select id="uv-mapa" aria-label="Objeto del mapa"></select></div>
           <div class="uv-lateral">
             <ul class="ficha uv-datos"></ul>
             <div class="uv-ajustes">
+              <div class="campo"><label for="uv-estilo">ESTILO</label><select id="uv-estilo"><option value="estandar" selected>Estándar</option><option value="pintado">Hand painted</option></select></div>
               <div class="campo"><label for="uv-textura">TEXTURA PREVISTA</label><select id="uv-textura"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select></div>
-              <div class="campo"><label for="uv-cortes">CORTES</label><select id="uv-cortes"><option value="menos">Menos cortes</option><option value="equilibrio" selected>Equilibrado</option><option value="precision">Menos estirón</option></select></div>
+              <div class="campo uv-cortes"><label for="uv-cortes">CORTES</label><select id="uv-cortes"><option value="menos">Menos cortes</option><option value="equilibrio" selected>Equilibrado</option><option value="precision">Menos estirón</option></select></div>
               <div class="campo uv-atlas"><label for="uv-reparto">REPARTO</label><select id="uv-reparto"><option value="uno" selected>Todo en una textura</option><option value="objeto">Una textura por objeto</option></select></div>
             </div>
+            <p class="uv-nota-mano suave" hidden>Para pintar a mano: islas grandes y del derecho, tubos rectos y cortes en las zonas menos visibles. Si vas a hacer bake de normales con aristas duras, usa Estándar.</p>
             <div class="botones"><button class="boton uv-hacer" type="button">Hacer UVs</button></div>
             <div class="botones uv-salida"><button class="boton uv-bajar" type="button">Descargar ›</button><button class="boton fantasma uv-bajar-obj" type="button">Descargar OBJ ›</button><button class="boton fantasma uv-plantilla" type="button">Plantilla PNG</button></div>
             <p class="uv-nota-stl suave">El formato STL no puede guardar UVs, por eso te lo devuelvo en FBX (en cm, a tamaño real si tu STL está en mm) o en OBJ (con sus medidas originales).</p>
@@ -90,6 +92,6 @@
 <footer data-pie></footer>
 <script src="js/contenido.js?v=20261108b"></script>
 <script src="js/sistema.js?v=20261108b"></script>
-<script type="module" src="js/uv/uv-herramienta.js?v=20261225a"></script>
+<script type="module" src="js/uv/uv-herramienta.js?v=20261225b"></script>
 </body>
 </html>

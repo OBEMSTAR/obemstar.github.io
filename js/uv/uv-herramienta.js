@@ -10,6 +10,7 @@ const num = (n) => n.toLocaleString("es-ES");
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const MAX_MB = 200;
 
+let estiloHecho = "estandar";
 let obrero = null, visor = null, archivo = null, info = null, hecho = null, vez = 0;
 
 $(".uv-sin").remove();
@@ -55,13 +56,13 @@ async function recibir(d) {
   if (d.tipo === "hecho") {
     hecho = d; fase("hecho"); estado("UVs LISTAS.");
     const oc = d.atlas.map((a) => a.ocupacion), med = oc.reduce((a, b) => a + b, 0) / oc.length;
-    $(".uv-datos").insertAdjacentHTML("beforeend", [["ISLAS", num(d.islas)], [d.atlas.length > 1 ? `TEXTURA USADA (MEDIA DE ${d.atlas.length})` : "TEXTURA USADA", Math.round(med * 100) + " %"], ["ESTIRÓN MEDIO", (d.estiron * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %"]].map(([a, b]) => `<li class="uv-res"><span>${a}</span><span>${b}</span></li>`).join(""));
+    $(".uv-datos").insertAdjacentHTML("beforeend", [["ISLAS", num(d.islas)], [d.atlas.length > 1 ? `TEXTURA USADA (MEDIA DE ${d.atlas.length})` : "TEXTURA USADA", Math.round(med * 100) + " %"], ["ESTIRÓN MEDIO", (d.estiron * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %"], ...(d.derecho === null ? [] : [["SUPERFICIE DEL DERECHO", Math.round(d.derecho * 100) + " %"]])].map(([a, b]) => `<li class="uv-res"><span>${a}</span><span>${b}</span></li>`).join(""));
     const s = $("#uv-mapa"); s.innerHTML = d.atlas.map((a) => `<option value="${a.grupo}">${esc(info.piezas[a.grupo]?.nombre || "")}</option>`).join("");
     s.hidden = d.atlas.length < 2;
     pintarMapa($(".uv-mapa canvas"), 1024, d.atlas[0].grupo, true);
     $(".uv-bajar").textContent = `Descargar ${info.extension.toUpperCase()} ›`;
     $(".uv-bajar-obj").hidden = !info.convertir; $(".uv-nota-stl").hidden = !info.convertir;
-    if (visor) { visor.uvs(d); modo("cuadros"); }
+    if (visor) { visor.uvs(d); modo(estiloHecho === "pintado" ? "trazos" : "cuadros"); }
   }
   if (d.tipo === "archivo") { bajar(d.blob, d.nombre); estado("ARCHIVO GENERADO: " + d.nombre); }
 }
@@ -100,13 +101,16 @@ $(".uv-hacer").addEventListener("click", () => {
   if (!info) return;
   caja.querySelectorAll(".uv-res").forEach((x) => x.remove());
   const T = Number($("#uv-textura").value);
+  estiloHecho = $("#uv-estilo").value; const mano = estiloHecho === "pintado";
   fase("trabajando"); barra(0); estado("INICIANDO...");
-  obrero.postMessage({ tipo: "hacer", op: { textura: T, margen: Math.max(2, T / 256), calidad: $("#uv-cortes").value, porObjeto: info.piezas.length > 1 && $("#uv-reparto").value === "objeto" } });
+  obrero.postMessage({ tipo: "hacer", op: { textura: T, estilo: estiloHecho, margen: Math.max(2, T / (mano ? 128 : 256)), calidad: $("#uv-cortes").value, porObjeto: info.piezas.length > 1 && $("#uv-reparto").value === "objeto" } });
 });
 $(".uv-cancelar").addEventListener("click", () => { const f = archivo; vez++; obrero.terminate(); obrero = null; if (f) cargar(f); });
 $(".uv-bajar").addEventListener("click", () => obrero.postMessage({ tipo: "archivo" }));
 $(".uv-bajar-obj").addEventListener("click", () => obrero.postMessage({ tipo: "archivo", formato: "obj" }));
 $(".uv-plantilla").addEventListener("click", () => { const cv = document.createElement("canvas"); pintarMapa(cv, hecho.textura, grupoVisto(), false); cv.toBlob((b) => bajar(b, archivo.name.replace(/\.[^.]+$/, "") + "_UV_plantilla.png")); });
+const verEstilo = () => { const m = $("#uv-estilo").value === "pintado"; $(".uv-nota-mano").hidden = !m; $(".uv-cortes").hidden = m; };
+$("#uv-estilo").addEventListener("change", verEstilo); verEstilo();
 const grupoVisto = () => Number($("#uv-mapa").value || hecho.atlas[0].grupo);
 $("#uv-mapa").addEventListener("change", () => pintarMapa($(".uv-mapa canvas"), 1024, grupoVisto(), true));
 caja.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => modo(b.dataset.modo)));

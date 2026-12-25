@@ -14,7 +14,8 @@ export function crearVisor(caja) {
 
   const liso = new T.MeshStandardMaterial({ color: 0x9fb8c4, flatShading: true, roughness: 0.7, side: T.DoubleSide });
   const tex = new T.CanvasTexture(tablero()); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-  const mats = { modelo: liso, cuadros: new T.MeshStandardMaterial({ map: tex, flatShading: true, roughness: 0.8, side: T.DoubleSide }), islas: new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: T.DoubleSide }) };
+  const tz = new T.CanvasTexture(trazos()); tz.colorSpace = T.SRGBColorSpace; tz.anisotropy = 8;
+  const mats = { trazos: new T.MeshStandardMaterial({ map: tz, flatShading: true, roughness: 0.8, side: T.DoubleSide }), modelo: liso, cuadros: new T.MeshStandardMaterial({ map: tex, flatShading: true, roughness: 0.8, side: T.DoubleSide }), islas: new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: T.DoubleSide }) };
 
   return {
     modelo(d) {
@@ -34,6 +35,15 @@ export function crearVisor(caja) {
     },
     modo(m) { grupo.children.forEach((x) => { x.material = mats[m]; }); pintar(); }
   };
+}
+
+function trazos() { // pinceladas verticales con flecha: enseñan hacia dónde corre el pincel y dónde se corta
+  const S = 2048, N = 16, q = S / N, cv = document.createElement("canvas"); cv.width = cv.height = S; const c = cv.getContext("2d");
+  c.fillStyle = "#123441"; c.fillRect(0, 0, S, S); let s = 7; const az = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 420; i++) { const x = az() * S, w = 3 + az() * 9; c.strokeStyle = `hsla(${190 + az() * 30} 70% ${35 + az() * 40}% / .55)`; c.lineWidth = w; c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + az() * 14 - 7, S / 3, x + az() * 14 - 7, S * 2 / 3, x, S); c.stroke(); }
+  c.strokeStyle = "#ffb35c"; c.lineWidth = q * 0.09; c.lineCap = c.lineJoin = "round";
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) * q, y = (j + 0.5) * q; c.beginPath(); c.moveTo(x, y + q * 0.28); c.lineTo(x, y - q * 0.28); c.moveTo(x - q * 0.15, y - q * 0.1); c.lineTo(x, y - q * 0.28); c.lineTo(x + q * 0.15, y - q * 0.1); c.stroke(); }
+  return cv;
 }
 
 function tablero() { // cuadros con letra y número: si se ven cuadrados y al derecho, las UVs están bien

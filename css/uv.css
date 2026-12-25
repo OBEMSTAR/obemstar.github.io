@@ -33,5 +33,5 @@
 .uv-datos span:last-child { text-align: right; overflow-wrap: anywhere; min-width: 0; }
 .uv-ajustes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 14px; }
 #uv:not([data-fase="hecho"]) :is(.uv-mapa, .uv-modos, .uv-salida, .uv-nota-stl) { display: none; }
-.uv-nota-stl { margin: 14px 0 0; }
+:is(.uv-nota-stl, .uv-nota-mano) { margin: 14px 0 0; }
 @media (max-width: 760px) { .uv-mesa { grid-template-columns: minmax(0, 1fr); } .uv-lateral { grid-column: 1 !important; } }

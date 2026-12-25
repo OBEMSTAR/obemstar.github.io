@@ -12,8 +12,12 @@
 export const CALIDADES = {
   menos:      { media: 1.14, pico: 1.75 },
   equilibrio: { media: 1.07, pico: 1.40 },
-  precision:  { media: 1.03, pico: 1.18 }
+  precision:  { media: 1.03, pico: 1.18 },
+  pintado:    { media: 1.16, pico: 1.85 }
 };
+/* Estilo "hand painted": islas grandes que cruzan aristas duras, orientadas como el modelo
+   (arriba en 3D = arriba en la textura), tubos enderezados y costuras en zonas poco visibles.
+   Cada pieza trae: arriba [x,y,z] y frente [x,y,z] en su propio espacio. */
 
 /* piezas: [{ pos, inicio, vert, grupo }]
    pos: xyz por vértice · inicio: índice de la 1ª esquina de cada polígono (n+1) · vert: vértice de cada esquina */
@@ -22,7 +26,10 @@ export function hacerUVs(piezas, op, avisar = () => {}) {
   avisar("ANALIZANDO MALLA", 0.02);
   const M = o.malla || construirMalla(piezas, o.angulo);
   avisar("AGRUPANDO CARAS", 0.08);
-  const S = new Segmentador(M, CALIDADES[o.calidad] || CALIDADES.equilibrio, piezas);
+  const mano = o.estilo === "pintado";
+  const S = new Segmentador(M, mano ? CALIDADES.pintado : CALIDADES[o.calidad] || CALIDADES.equilibrio, piezas);
+  S.mano = mano;
+  if (mano) S.tubos();
   S.agrupar();
   avisar("APLANANDO ISLAS", 0.2);
   S.aplanarIniciales();
@@ -43,8 +50,8 @@ export function hacerUVs(piezas, op, avisar = () => {}) {
   });
   const atlas = [];
   for (const [g, islas] of grupos) {
-    islas.forEach(enderezar);
-    const r = empaquetar(islas, o.textura, o.margen);
+    for (const I of islas) enderezar(I, mano ? S.rumbo(I) : null);
+    const r = empaquetar(islas, o.textura, o.margen, mano ? 1 : 4);
     atlas.push({ grupo: g, islas: islas.length, ocupacion: r.ocupacion, pxUnidad: r.escala * o.textura });
     for (const I of islas)
       for (let k = 0; k < I.esq.length; k++) {
@@ -55,7 +62,8 @@ export function hacerUVs(piezas, op, avisar = () => {}) {
   }
 
   // Resumen de calidad
-  let at = 0, est = 0;
+  let at = 0, est = 0, vert = 0, bien = 0;
+  if (mano) for (const I of S.lista()) { const a = S.alineado(I); vert += a[0]; bien += a[1]; }
   for (const I of S.lista()) { at += I.nota.area; est += I.nota.media * I.nota.area; }
   avisar("LISTO", 1);
   // Reparto por pieza
@@ -64,7 +72,7 @@ export function hacerUVs(piezas, op, avisar = () => {}) {
     isla: islaDeEsquina.slice(M.baseEsq[i], M.baseEsq[i + 1])
   }));
   return { piezas: salida, tri: M.triPorPieza, atlas, islas: S.lista().length, estiron: at ? est / at - 1 : 0,
-           poligonos: M.nCaras, triangulos: M.tri.length / 3, textura: o.textura };
+           poligonos: M.nCaras, triangulos: M.tri.length / 3, textura: o.textura, derecho: mano && vert > 0 ? bien / vert : null, costura: S.costura() };
 }
 
 /* ---------- 1 · malla ---------- */
@@ -253,7 +261,64 @@ class Segmentador {
     const g = new Map();
     for (let i = 0; i < n; i++) { const r = raiz(i); if (!g.has(r)) g.set(r, []); g.get(r).push(todas[i]); }
     if (caras) return [...g.values()];
-    this.iniciales = [...g.values()];
+    this.iniciales = [...g.values()].filter((c) => this.islaDe[c[0]] < 0);
+  }
+
+  // Busca tubos hechos con anillos de quads (brazos, cuernos, mangos...) y los abre por la línea menos visible
+  tubos() {
+    const M = (this.M = { ...this.M, tipo: this.M.tipo.slice() }), { ini, V, P, A, N } = M;
+    const quad = (f) => ini[f + 1] - ini[f] === 4, opu = (c) => (M.h1[M.aristaDeEsq[c]] === c ? M.h2 : M.h1)[M.aristaDeEsq[c]];
+    const esq = (c, k) => { const f = M.caraDeEsq[c]; return ini[f] + ((c - ini[f] + k) & 3); }, lar = (c) => M.largo[M.aristaDeEsq[c]];
+    const de = new Int32Array(M.nEsq).fill(-1), an = []; // an: esquinas de entrada; las aristas entrada+1 y entrada+3 son los lados del anillo
+    for (let c0 = 0; c0 < M.nEsq; c0++) {
+      const f0 = M.caraDeEsq[c0]; if (!quad(f0) || c0 - ini[f0] > 1) continue;
+      const L = [], caras = new Set(); let c = c0, ok = false;
+      while (L.length < 512) { const f = M.caraDeEsq[c]; if (!quad(f) || caras.has(f)) break; caras.add(f); L.push(c); const s = esq(c, 2); if (!M.tipo[M.aristaDeEsq[s]]) break; c = opu(s); if (c === c0) { ok = true; break; } }
+      if (!ok || L.length < 3 || de[c0] >= 0 || de[esq(c0, 2)] >= 0) continue;
+      const i = an.length; for (const x of L) de[x] = i;
+      let g = 0, h = 0, a = 0; for (const x of L) { g += (lar(esq(x, 1)) + lar(esq(x, 3))) / 2; h += lar(x) / L.length; a += A[M.caraDeEsq[x]]; }
+      an.push({ L, g, h, a });
+    }
+    // anillo contiguo por un lado: devuelve sus esquinas ordenadas igual que las del actual
+    const vecino = (L, lado) => { const R = []; for (const x of L) { const c = esq(x, lado), e = M.aristaDeEsq[c]; if (M.tipo[e] !== 2) return null; const d = opu(c); if (!quad(M.caraDeEsq[d])) return null; R.push(esq(d, lado === 1 ? 1 : 3)); }
+      return R; };
+    const pend = (a, b) => Math.abs(a.g - b.g) / (a.h + b.h);
+    const datos = (L) => { let g = 0, h = 0, a = 0; for (const x of L) { g += (lar(esq(x, 1)) + lar(esq(x, 3))) / 2; h += lar(x) / L.length; a += A[M.caraDeEsq[x]]; } return { L, g, h, a }; };
+    const cand = [], visto = new Uint8Array(an.length);
+    for (let i = 0; i < an.length; i++) {
+      if (visto[i]) continue; visto[i] = 1;
+      const T = [an[i]], usadas = new Set(an[i].L.map((c) => M.caraDeEsq[c])); let cerrado = false;
+      for (const lado of [1, 3]) for (let x = an[i]; ;) {
+        const R = vecino(x.L, lado); if (!R) break; const fs = R.map((c) => M.caraDeEsq[c]);
+        if (fs.some((f) => usadas.has(f))) { cerrado = true; break; } if (new Set(fs).size < fs.length) break;
+        const y = datos(R); if (pend(x, y) > 0.6) break;
+        const id = de[R[0]] >= 0 ? de[R[0]] : de[esq(R[0], 2)]; if (id >= 0) visto[id] = 1;
+        fs.forEach((f) => usadas.add(f)); lado === 1 ? T.push(y) : T.unshift(y); x = y;
+      }
+      const largo = T.reduce((q, x) => q + x.h, 0), g = T.reduce((q, x) => q + x.g * x.h, 0) / (largo || 1), a = T.reduce((q, x) => q + x.a, 0);
+      let nx = 0, ny = 0, nz = 0; for (const f of usadas) { nx += N[3 * f] * A[f]; ny += N[3 * f + 1] * A[f]; nz += N[3 * f + 2] * A[f]; }
+      if (g > 0 && largo / g >= 0.4 && Math.hypot(nx, ny, nz) < 0.6 * a) cand.push({ T, a, largo, nota: a * Math.min(4, largo / g) });
+    }
+    const areaG = {}; for (let f = 0; f < M.nCaras; f++) { const g = this.piezas[M.piezaDeCara[f]].grupo || 0; areaG[g] = (areaG[g] || 0) + A[f]; }
+    const usada = new Uint8Array(M.nCaras);
+    for (const { T: todo, a, largo } of cand.sort((x, y) => y.nota - x.nota)) {
+      const c0 = M.caraDeEsq[todo[0].L[0]], tot = areaG[this.piezas[M.piezaDeCara[c0]].grupo || 0];
+      if (a < 0.004 * tot || todo.some((x) => x.L.some((c) => usada[M.caraDeEsq[c]]))) continue;
+      const trozos = Math.min(todo.length, Math.max(1, Math.ceil(largo / (1.9 * Math.sqrt(tot))))), partes = Array.from({ length: trozos }, () => []);
+      let ac = 0; for (const x of todo) { partes[Math.min(trozos - 1, Math.floor((ac + x.h / 2) / largo * trozos))].push(x); ac += x.h; }
+      const n = todo[0].L.length; let col = 0, mej = Infinity; // columna donde menos se ve el corte
+      for (let k = 0; k < n; k++) { let v = 0; for (const x of todo) { const e = M.aristaDeEsq[x.L[k]]; v += (this.vista(e, false) - (M.tipo[e] === 1 ? 0.15 : 0)) * M.largo[e]; } if (v < mej) { mej = v; col = k; } }
+      for (const T of partes) {
+        if (!T.length) continue;
+        const caras = T.flatMap((x) => x.L.map((c) => M.caraDeEsq[c])), una = new Set();
+        T.forEach((x, i) => { x.L.forEach((c, k) => { if (k !== col) una.add(M.aristaDeEsq[c]); if (i < T.length - 1) una.add(M.aristaDeEsq[esq(c, 1)]); }); });
+        const I = this.crear(caras, (e) => una.has(e)); this.proyectar(I); preparar(I); I.nota = { area: 0, giros: 1, media: 9, pico: 9 };
+        if (!this.cuadricular(I, 1.25, 2.1)) continue;
+        I.fija = true; for (const f of caras) usada[f] = 1; for (const e of una) this.cosida[e] = 1;
+        for (const c of I.bordeEsq) if (M.tipo[M.aristaDeEsq[c]] === 2) M.tipo[M.aristaDeEsq[c]] = 1;
+        this.guardar(I);
+      }
+    }
   }
 
   // Quita dientes de sierra: pasa cada cara suelta del contorno a la isla con la que comparte más borde
@@ -337,11 +402,47 @@ class Segmentador {
   // ¿Compensa la forma? Evita tiras que no caben y siluetas que desperdician textura
   formaBuena(U, G, H) {
     for (const I of [U, G, H]) if (!I.caja) I.caja = cajaMinima(I);
-    const lado = Math.sqrt(this.areaGrupo[this.grupoDe(U)]), largo = Math.max(...U.caja), antes = Math.max(...G.caja, ...H.caja);
-    if (largo > 1.5 * lado && largo > 1.15 * antes) return false;
+    const mano = this.mano, lado = Math.sqrt(this.areaGrupo[this.grupoDe(U)]), largo = Math.max(...U.caja), antes = Math.max(...G.caja, ...H.caja);
+    if (largo > (mano ? 1.9 : 1.5) * lado && largo > 1.15 * antes) return false;
     const sobra = (I) => I.caja[0] * I.caja[1] - I.nota.area;
-    return U.nota.area < 0.02 * lado * lado || sobra(U) <= sobra(G) + sobra(H) + 0.22 * U.nota.area;
+    return U.nota.area < 0.02 * lado * lado || sobra(U) <= sobra(G) + sobra(H) + (mano ? 0.6 : 0.22) * U.nota.area;
   }
+  // Altura del modelo medida sobre la isla: hacia dónde queda "arriba" en la textura
+  subida(I, eje = "arriba", cada = null) {
+    const { T, uv, xyz } = I, p = this.piezas[this.M.piezaDeCara[I.caras[0]]], u = p.arriba || [0, 1, 0], f = p.frente || [0, 0, 1];
+    const e = eje === "arriba" ? u : eje === "frente" ? f : [u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]];
+    const h = (v) => xyz[3 * v] * e[0] + xyz[3 * v + 1] * e[1] + xyz[3 * v + 2] * e[2];
+    let sx = 0, sy = 0, suma = 0, area = 0;
+    for (let t = 0; t < T.length; t += 3) {
+      const a = T[t], b = T[t + 1], c = T[t + 2], x1 = uv[2 * b] - uv[2 * a], y1 = uv[2 * b + 1] - uv[2 * a + 1], x2 = uv[2 * c] - uv[2 * a], y2 = uv[2 * c + 1] - uv[2 * a + 1], d = x1 * y2 - x2 * y1, A = I.s.area[t / 3];
+      if (!(d > 1e-12 * I.nota.area) || !(A > 0)) continue;
+      const h1 = h(b) - h(a), h2 = h(c) - h(a), gx = (h1 * y2 - h2 * y1) / d, gy = (h2 * x1 - h1 * x2) / d;
+      sx += gx * A; sy += gy * A; suma += Math.hypot(gx, gy) * A; area += A; if (cada) cada(gx, gy, A);
+    }
+    return { x: sx, y: sy, suma, area, fuerza: area ? Math.hypot(sx, sy) / area : 0 };
+  }
+  coherente(I) { const s = this.subida(I); return s.suma < 0.15 * s.area || Math.hypot(s.x, s.y) >= 0.8 * s.suma; }
+  rumbo(I) { // giro que deja la isla del derecho; en suelos y tapas, "arriba" es alejarse del frente
+    let s = this.subida(I); if (s.fuerza > 0.25) return Math.atan2(s.y, s.x);
+    const f = this.subida(I, "frente"); let n = 0; const a = this.piezas[this.M.piezaDeCara[I.caras[0]]].arriba || [0, 1, 0], { N, A } = this.M;
+    for (const c of I.caras) n += A[c] * (N[3 * c] * a[0] + N[3 * c + 1] * a[1] + N[3 * c + 2] * a[2]);
+    // piezas tumbadas (cañones, mangos): se quedan en horizontal, con su derecha a la derecha
+    const g = this.subida(I, "derecha"); if (f.fuerza < 0.5 && g.fuerza > 0.5) return Math.atan2(g.y, g.x) + Math.PI / 2;
+    if (f.fuerza > 0.1) s = n >= 0 ? { x: -f.x, y: -f.y } : f; else if (s.fuerza < 0.02) return null;
+    return Math.atan2(s.y, s.x);
+  }
+  alineado(I) { let v = 0, b = 0; this.subida(I, "arriba", (x, y, A) => { const l = Math.hypot(x, y); if (l < 0.5) return; v += A; if (y > 0.9 * l) b += A; }); return [v, b]; }
+  costura() { const { M } = this; let l = 0; for (let e = 0; e < M.nA; e++) if (M.tipo[e] && !this.cosida[e]) l += M.largo[e]; return l; }
+  // 0 = buen sitio para esconder un corte · 1 = muy a la vista
+  vista(e, conDireccion = true) {
+    const { M } = this, { N, P } = M, p = this.piezas[M.piezaDeCara[M.caraDeEsq[M.h1[e]]]], u = p.arriba || [0, 1, 0], f = p.frente || [0, 0, 1];
+    const a = 3 * M.caraDeEsq[M.h1[e]], b = 3 * M.caraDeEsq[M.h2[e]]; let v = 0, y = 0;
+    for (let k = 0; k < 3; k++) { const n = (N[a + k] + N[b + k]) / 2; v += n * f[k]; y += n * u[k]; }
+    const c = M.h1[e], g = M.caraDeEsq[c], d = c + 1 < M.ini[g + 1] ? c + 1 : M.ini[g], i = 3 * M.V[c], j = 3 * M.V[d];
+    const vertical = Math.abs((P[i] - P[j]) * u[0] + (P[i + 1] - P[j + 1]) * u[1] + (P[i + 2] - P[j + 2]) * u[2]) / (M.largo[e] || 1);
+    return 0.25 * (v + 1) + 0.1 * y + (conDireccion ? 0.35 * vertical : 0);
+  }
+
   grupoDe(I) { return this.piezas[this.M.piezaDeCara[I.caras[0]]].grupo || 0; }
 
   vecinos(I) { // aristas suaves compartidas con cada isla vecina
@@ -354,7 +455,7 @@ class Segmentador {
       if (j === I.id) continue;
       if (!r.has(j)) r.set(j, { suave: 0, dura: 0, ar: [] });
       const x = r.get(j);
-      if (M.tipo[e] === 2) { x.suave += M.largo[e]; x.ar.push(e); } else x.dura += M.largo[e];
+      if (M.tipo[e] === 2 || this.mano) { if (M.tipo[e] === 1) x.dura += M.largo[e]; x.suave += M.largo[e]; x.ar.push(e); } else x.dura += M.largo[e];
     }
     return r;
   }
@@ -370,14 +471,16 @@ class Segmentador {
   }
 
   unir(ms, avance) {
-    const t0 = Date.now(), cola = new Cola();
+    const t0 = Date.now(), cola = new Cola(), { M } = this;
     this.areaGrupo = {}; for (const I of this.lista()) { const g = this.grupoDe(I); this.areaGrupo[g] = (this.areaGrupo[g] || 0) + I.nota.area; }
     const proponer = (I) => {
       for (const [j, x] of this.vecinos(I)) {
-        const J = this.islas.get(j); if (!J.per) this.vecinos(J);
-        if (!x.ar.length || x.dura > 0.25 * x.suave) continue;
+        const J = this.islas.get(j); if (I.fija || J.fija) continue; if (!J.per) this.vecinos(J);
+        if (!x.ar.length || (!this.mano && x.dura > 0.25 * x.suave)) continue;
         const chico = Math.min(I.caras.length, J.caras.length), r = x.suave / Math.min(I.per, J.per);
-        cola.mete(-r + 0.03 * Math.log2(1 + chico), [I.id, j, I.v, J.v]);
+        let extra = 0; // al pintar: primero lo suave y lo visible, así los cortes acaban detrás o debajo
+        if (this.mano) { let v = 0; for (const e of x.ar) v += this.vista(e) * M.largo[e]; extra = (0.4 * x.dura - 0.6 * v) / (x.suave || 1); }
+        cola.mete(extra - r + 0.03 * Math.log2(1 + chico), [I.id, j, I.v, J.v]);
       }
     };
     for (const I of this.lista()) proponer(I);
@@ -426,16 +529,57 @@ class Segmentador {
       arap(U, grande ? 4 : 10, grande ? 20 : 30);
       U.nota = evaluar(U);
       if (!this.vale(U.nota) && !grande && U.nota.media < this.lim.media * 1.25) { arap(U, 30, 40); U.nota = evaluar(U); }
+      if (this.mano && !this.vale(U.nota) && !grande) this.cuadricular(U);
       ok = this.vale(U.nota) && this.formaBuena(U, G, H);
+      // cruzar una arista dura solo compensa si nada queda boca abajo; en superficies suaves manda la continuidad
+      if (ok && this.mano && ar.some((e) => M.tipo[e] === 1) && !this.coherente(U) && this.coherente(G) && this.coherente(H)) ok = false;
     }
     if (ok) return U;
     for (const e of ar) cosida[e] = 0;
     return null;
   }
 
+  // Si la isla es una rejilla de quads (tubo, correa, cuerno...), la endereza: el trazo va recto a lo largo de la forma
+  cuadricular(I, media = 1.2, pico = 1.9) {
+    const { M } = this; if (I.caras.length < 3) return false;
+    for (const f of I.caras) if (M.ini[f + 1] - M.ini[f] !== 4) return false;
+    const L = (c) => I.loc[I.pos.get(c)], porAr = new Map(), k = (a, b) => (a < b ? a * I.n + b : b * I.n + a);
+    for (const f of I.caras) for (let i = 0; i < 4; i++) { const h = k(L(M.ini[f] + i), L(M.ini[f] + (i + 1) % 4)); if (!porAr.has(h)) porAr.set(h, []); porAr.get(h).push(f); }
+    const X = new Int32Array(I.n), Y = new Int32Array(I.n), puesto = new Uint8Array(I.n), hecha = new Set([I.caras[0]]), pila = [I.caras[0]];
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([x, y], i) => { const v = L(M.ini[I.caras[0]] + i); X[v] = x; Y[v] = y; puesto[v] = 1; });
+    while (pila.length) { const f = pila.pop();
+      for (let i = 0; i < 4; i++) { const a = L(M.ini[f] + i), b = L(M.ini[f] + (i + 1) % 4);
+        for (const g of porAr.get(k(a, b))) { if (hecha.has(g)) continue; hecha.add(g); pila.push(g);
+          let j = 0; while (j < 4 && L(M.ini[g] + j) !== b) j++;
+          if (j > 3 || L(M.ini[g] + (j + 1) % 4) !== a) return false;
+          const dx = X[b] - X[a], dy = Y[b] - Y[a], c = L(M.ini[g] + (j + 2) % 4), d = L(M.ini[g] + (j + 3) % 4); // la cara vecina queda a la derecha de a→b
+          for (const [v, x, y] of [[c, X[a] + dy, Y[a] - dx], [d, X[b] + dy, Y[b] - dx]]) { if (puesto[v]) { if (X[v] !== x || Y[v] !== y) return false; } else { X[v] = x; Y[v] = y; puesto[v] = 1; } } } } }
+    if (hecha.size !== I.caras.length) return false;
+    const vistos = new Set(); for (let v = 0; v < I.n; v++) { const h = X[v] * 1e6 + Y[v]; if (vistos.has(h)) return false; vistos.add(h); }
+    const col = new Map(), fil = new Map(), mete = (m, i, l) => { const x = m.get(i) || [0, 0]; x[0] += l; x[1]++; m.set(i, x); };
+    for (const f of I.caras) for (let i = 0; i < 4; i++) { const a = L(M.ini[f] + i), b = L(M.ini[f] + (i + 1) % 4), l = Math.hypot(I.xyz[3 * a] - I.xyz[3 * b], I.xyz[3 * a + 1] - I.xyz[3 * b + 1], I.xyz[3 * a + 2] - I.xyz[3 * b + 2]);
+      if (Y[a] === Y[b]) mete(col, Math.min(X[a], X[b]), l); else mete(fil, Math.min(Y[a], Y[b]), l); }
+    const eje = (m) => { const o = new Map(); let s = 0; for (const i of [...m.keys()].sort((a, b) => a - b)) { o.set(i, s); s += m.get(i)[0] / m.get(i)[1]; o.set(i + 1, s); } return o; };
+    const cx = eje(col), cy = eje(fil), uv = I.uv, nota = I.nota, op = [];
+    const prueba = (fx, fy) => { I.uv = new Float64Array(2 * I.n); for (let v = 0; v < I.n; v++) { I.uv[2 * v] = fx(v); I.uv[2 * v + 1] = fy(v); } I.nota = evaluar(I); if (!I.nota.giros && !I.nota.solape && I.nota.media <= media && I.nota.pico <= pico) op.push([I.nota.media, I.uv, I.nota]); };
+    prueba((v) => cx.get(X[v]), (v) => cy.get(Y[v]));
+    // rejilla completa: cada fila con su ancho real y centrada, para formas que se estrechan
+    if (I.n === cx.size * cy.size) {
+      const centrar = (U, W) => { const m = new Map(); for (let v = 0; v < I.n; v++) { if (!m.has(W[v])) m.set(W[v], []); m.get(W[v]).push(v); } const p = new Float64Array(I.n);
+        for (const q of m.values()) { q.sort((a, b) => U[a] - U[b]); let l = 0; for (let i = 1; i < q.length; i++) { const a = 3 * q[i - 1], b = 3 * q[i]; l += Math.hypot(I.xyz[a] - I.xyz[b], I.xyz[a + 1] - I.xyz[b + 1], I.xyz[a + 2] - I.xyz[b + 2]); p[q[i]] = l; } for (const v of q) p[v] -= l / 2; } return p; };
+      const px = centrar(X, Y), py = centrar(Y, X);
+      prueba((v) => px[v], (v) => cy.get(Y[v])); prueba((v) => cx.get(X[v]), (v) => py[v]);
+    }
+    if (!op.length) { I.uv = uv; I.nota = nota; return false; }
+    // si la rejilla recta casi empata, gana: es la más cómoda de pintar
+    op[0][0] -= 0.03; op.sort((a, b) => a[0] - b[0]); I.uv = op[0][1]; I.nota = op[0][2];
+    return (I.recta = true);
+  }
+
   pulir() {
+    if (this.mano) for (const I of this.lista()) if (!I.recta) this.cuadricular(I);
     for (const I of this.lista()) {
-      if (I.nota.media < 1.002) continue;
+      if (I.recta || I.nota.media < 1.002) continue;
       const uv = I.uv.slice(), nota = I.nota;
       arap(I, I.caras.length > 15000 ? 8 : 30, 40); I.nota = evaluar(I);
       if (!this.vale(I.nota) || I.nota.media > nota.media) { I.uv = uv; I.nota = nota; }
@@ -544,13 +688,18 @@ function cajaMinima(I) { // rectángulo más ajustado, probando giros de 5 en 5 
 }
 
 /* ---------- 5 · colocación ---------- */
-function enderezar(I) { // alinea el contorno con los ejes: líneas rectas = texturas más limpias
+function enderezar(I, rumbo = null) { // alinea el contorno con los ejes: líneas rectas = texturas más limpias
   const { B, uv, n } = I, h = new Float64Array(90), ang = [], C = 180 / Math.PI;
   for (let i = 0; i < B.length / 2; i++) { const a = 2 * B[2 * i], b = 2 * B[2 * i + 1], x = uv[b] - uv[a], y = uv[b + 1] - uv[a + 1], l = Math.hypot(x, y); if (!l) continue;
     const g = ((Math.atan2(y, x) * C) % 90 + 90) % 90; ang.push([g, l]); h[Math.floor(g) % 90] += l; }
   let m = 0, mv = -1; for (let i = 0; i < 90; i++) { const v = h[(i + 89) % 90] + 1.5 * h[i] + h[(i + 1) % 90]; if (v > mv) { mv = v; m = i + 0.5; } }
   let s = 0, p = 0; for (const [g, l] of ang) { const d = ((g - m + 135) % 90) - 45; if (Math.abs(d) < 2) { s += d * l; p += l; } }
-  const t = -(m + (p ? s / p : 0)) / C, co = Math.cos(t), se = Math.sin(t);
+  let t = I.recta ? 0 : -(m + (p ? s / p : 0)) / C;
+  if (rumbo !== null) { // del derecho; si hay líneas rectas casi alineadas, se ajusta a ellas
+    const giro = Math.PI / 2 - rumbo, q = t + Math.round((giro - t) / (Math.PI / 2)) * Math.PI / 2;
+    const recto = ang.reduce((a, [, l]) => a + l, 0); t = Math.abs(giro - q) < (I.recta || p > 0.35 * recto ? 0.79 : 0.09) ? q : giro;
+  }
+  const co = Math.cos(t), se = Math.sin(t);
   const e = (() => { let a = 0; const T = I.T; for (let k = 0; k < T.length; k += 3) { const x = 2 * T[k], y = 2 * T[k + 1], z = 2 * T[k + 2]; a += (uv[y] - uv[x]) * (uv[z + 1] - uv[x + 1]) - (uv[y + 1] - uv[x + 1]) * (uv[z] - uv[x]); } a /= 2; return a > 0 && I.nota.area > 0 ? Math.sqrt(I.nota.area / a) : 1; })();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < n; i++) { const x = (uv[2 * i] * co - uv[2 * i + 1] * se) * e, y = (uv[2 * i] * se + uv[2 * i + 1] * co) * e; uv[2 * i] = x; uv[2 * i + 1] = y; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -581,13 +730,13 @@ function mascara(I, k, p) { // silueta de la isla en celdas, engordada p celdas
 const girar = ({ W, H, m }) => { const r = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (m[j * W + i]) r[i * H + (H - 1 - j)] = 1; return { W: H, H: W, m: r }; };
 const filas = ({ W, H, m }) => { const r = []; for (let j = 0; j < H; j++) { for (let i = 0; i < W; i++) if (m[j * W + i]) { const a = i; while (i < W && m[j * W + i]) i++; r.push(j, a, i - a); } } return Int32Array.from(r); };
 
-function empaquetar(islas, textura, margen) {
+function empaquetar(islas, textura, margen, giros = 4) {
   const G = islas.length > 1500 ? Math.min(textura, 2048) : Math.min(textura, 1024), p = Math.max(1, Math.ceil(margen * G / textura));
   const orden = [...islas].sort((a, b) => Math.max(b.an, b.al) - Math.max(a.an, a.al) || b.nota.area - a.nota.area);
   const area = islas.reduce((s, I) => s + I.nota.area, 0) || 1, tope = Math.max(...islas.map((I) => Math.max(I.an, I.al))) || 1;
   let k = Math.min(G * Math.sqrt(0.92 / area), (G - 2 * p - 1) / tope), bien = null, mal = null;
   for (let v = 0; v < 60; v++) { // baja hasta que cabe y luego afina
-    const r = intentar(orden, k, G, p);
+    const r = intentar(orden, k, G, p, giros);
     if (r) { bien = { r, k }; if (!mal || mal / k < 1.012) break; k = Math.sqrt(k * mal); } else { mal = k; if (bien && k / bien.k < 1.012) break; k = bien ? Math.sqrt(k * bien.k) : k * 0.95; }
   }
   if (!bien) throw new Error("Hay demasiadas piezas para una sola textura. Prueba con «Un atlas por objeto» o con una textura mayor.");
@@ -603,14 +752,14 @@ function empaquetar(islas, textura, margen) {
   return { ocupacion: uso / (G * G), escala: bien.k / G };
 }
 
-function intentar(orden, k, G, p) {
+function intentar(orden, k, G, p, giros) {
   const libre = new Uint16Array(G * G); // casillas libres seguidas hacia la derecha
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) libre[j * G + i] = G - i;
   const res = [], suelo = new Map();
   // medio margen con el borde de la textura: la máscara gorda puede salirse la mitad
   for (const I of orden) {
     const { gordo, fino } = mascara(I, k, p); let g = gordo, f = fino, mejor = null;
-    for (let r = 0; r < 4; r++) {
+    for (let r = 0; r < giros; r++) {
       if (r) { g = girar(g); f = girar(f); }
       const F = filas(g), W = g.W, H = g.H;
       if (W > G || H > G) continue;
