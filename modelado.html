@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Michroma&family=VT323&display=swap">
   <link rel="stylesheet" href="css/estilo.css?v=20261108b">
+  <link rel="stylesheet" href="css/uv.css?v=20261225a">
 </head>
 <body data-pagina="modelado" data-modulo="modelado">
 
@@ -29,6 +30,43 @@
     <div class="seccion-cabecera"><div><div class="sistema">GALERÍA · FILTRAR POR TIPO</div><h2>Modelos</h2></div></div>
     <div class="filtros" data-filtros="modelos" role="group" aria-label="Filtrar modelos"></div>
     <div class="rejilla" data-render="modelos"></div>
+  </section>
+
+  <!-- Generador de UVs: funciona en el navegador, código en js/uv/ -->
+  <section class="seccion" id="uvs">
+    <div class="seccion-cabecera"><div><div class="sistema">HERRAMIENTA · STL · FBX · OBJ</div><h2>Generador de UVs</h2></div></div>
+    <div class="panel" id="uv" data-fase="vacio">
+      <div class="panel-cabecera"><span>UV-UNWRAP</span><span class="cod">PROCESO LOCAL</span></div>
+      <p>Mete un modelo y te lo devuelvo con unas UVs nuevas, listas para texturizar en un videojuego. Se procesa en tu navegador: el archivo no se sube a ningún sitio.</p>
+      <p class="uv-sin suave">Cargando la herramienta. Si este mensaje no desaparece, ábrela desde la web publicada con un navegador actualizado.</p>
+      <div class="uv-app" hidden>
+        <input type="file" id="uv-archivo" class="uv-oculto">
+        <label class="uv-zona" for="uv-archivo"><b class="sistema uv-t1">[ ELIGE O SUELTA TU MODELO ]</b><b class="sistema uv-t2">[ CAMBIAR DE MODELO ]</b><small>STL, FBX u OBJ · hasta 500.000 triángulos</small></label>
+        <p class="uv-estado sistema" role="status"></p>
+        <div class="uv-barra" aria-hidden="true"><i></i></div>
+        <button class="boton fantasma uv-cancelar" type="button">Cancelar</button>
+        <div class="uv-mesa">
+          <div>
+            <div class="uv-visor"></div>
+            <div class="filtros uv-modos" role="group" aria-label="Vista del modelo">
+              <button type="button" data-modo="cuadros" aria-pressed="true">CUADROS</button><button type="button" data-modo="islas" aria-pressed="false">ISLAS</button><button type="button" data-modo="modelo" aria-pressed="false">MODELO</button>
+            </div>
+          </div>
+          <div class="uv-mapa"><canvas width="8" height="8" role="img" aria-label="Mapa de UVs"></canvas><select id="uv-mapa" aria-label="Objeto del mapa"></select></div>
+          <div class="uv-lateral">
+            <ul class="ficha uv-datos"></ul>
+            <div class="uv-ajustes">
+              <div class="campo"><label for="uv-textura">TEXTURA PREVISTA</label><select id="uv-textura"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select></div>
+              <div class="campo"><label for="uv-cortes">CORTES</label><select id="uv-cortes"><option value="menos">Menos cortes</option><option value="equilibrio" selected>Equilibrado</option><option value="precision">Menos estirón</option></select></div>
+              <div class="campo uv-atlas"><label for="uv-reparto">REPARTO</label><select id="uv-reparto"><option value="uno" selected>Todo en una textura</option><option value="objeto">Una textura por objeto</option></select></div>
+            </div>
+            <div class="botones"><button class="boton uv-hacer" type="button">Hacer UVs</button></div>
+            <div class="botones uv-salida"><button class="boton uv-bajar" type="button">Descargar ›</button><button class="boton fantasma uv-bajar-obj" type="button">Descargar OBJ ›</button><button class="boton fantasma uv-plantilla" type="button">Plantilla PNG</button></div>
+            <p class="uv-nota-stl suave">El formato STL no puede guardar UVs, por eso te lo devuelvo en FBX (en cm, a tamaño real si tu STL está en mm) o en OBJ (con sus medidas originales).</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="seccion">
@@ -52,5 +90,6 @@
 <footer data-pie></footer>
 <script src="js/contenido.js?v=20261108b"></script>
 <script src="js/sistema.js?v=20261108b"></script>
+<script type="module" src="js/uv/uv-herramienta.js?v=20261225a"></script>
 </body>
 </html>

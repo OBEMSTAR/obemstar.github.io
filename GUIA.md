@@ -274,3 +274,23 @@ Comprueba los valores actuales en la documentación de GitHub Pages ("Managing a
 | Ver los cambios en local | Doble clic en `index.html` |
 | Publicar | Commit → Push |
 | Deshacer | History → Revert |
+
+---
+
+## Generador de UVs (3D Modeling)
+
+El recuadro de `modelado.html` crea UVs nuevas para archivos STL, FBX y OBJ. Funciona entero en el navegador: no hay servidor ni coste.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `js/uv/uv-herramienta.js` | Botones, estados y descargas |
+| `js/uv/uv-visor.js` | Vista 3D con textura de cuadros |
+| `js/uv/uv-worker.js` | Ejecuta el cálculo en segundo plano |
+| `js/uv/uv-motor.js` | Corta, aplana y empaqueta las UVs |
+| `js/uv/uv-formatos.js` | Lee y escribe STL, FBX y OBJ |
+| `js/uv/lib/` | Librerías de terceros con licencia MIT (three.js y fflate) |
+| `css/uv.css` | Estilos del recuadro |
+
+- **Solo funciona en la web publicada**, no abriendo `modelado.html` con doble clic (los navegadores lo bloquean).
+- En FBX y OBJ solo se sustituye el primer canal de UVs. Las tangentes del FBX se eliminan para que Unreal las recalcule.
+- Si cambias algún archivo de `js/uv/`, sube también el número `?v=` de `modelado.html`.

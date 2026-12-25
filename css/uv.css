@@ -1,0 +1,37 @@
+/* OBEMSTAR · Generador de UVs (modelado.html) */
+#uv [hidden] { display: none !important; }
+#uvs { scroll-margin-top: var(--barra-sup); }
+.uv-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.uv-zona { display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; min-height: 190px; padding: 18px; cursor: pointer; border: 1px dashed rgba(var(--acento-rgb), 0.6); background: rgba(2, 6, 4, 0.6); transition: background 0.15s; }
+.uv-zona:hover, .uv-zona.encima { background: rgba(var(--acento-rgb), 0.12); }
+.uv-oculto:focus-visible + .uv-zona { outline: 2px solid var(--acento); outline-offset: 3px; }
+.uv-zona b { font-weight: 400; font-size: 1.5rem; }
+.uv-zona small { color: var(--texto-suave); }
+.uv-hacer { text-transform: none; }
+#uv[data-fase="hecho"] .uv-hacer { background: transparent; color: var(--acento); }
+#uv .uv-t2, #uv:not([data-fase="vacio"]) .uv-t1 { display: none; }
+#uv:not([data-fase="vacio"]) .uv-t2 { display: block; font-size: 1.2rem; }
+#uv:not([data-fase="vacio"]) .uv-zona { min-height: 0; padding: 10px; }
+#uv:not([data-fase="vacio"]) .uv-zona small { display: none; }
+.uv-estado { margin: 14px 0 8px; min-height: 1.2em; overflow-wrap: anywhere; }
+.uv-estado.uv-error { color: var(--rojo); }
+.uv-barra { height: 10px; border: 1px solid rgba(var(--acento-rgb), 0.5); padding: 2px; margin-bottom: 12px; }
+.uv-barra i { display: block; height: 100%; width: 0; background: var(--acento); transition: width 0.2s; }
+#uv:not([data-fase="trabajando"]) :is(.uv-barra, .uv-cancelar) { display: none; }
+#uv:is([data-fase="trabajando"], [data-fase="leyendo"]) :is(.uv-zona, .uv-ajustes, .uv-hacer) { opacity: 0.4; pointer-events: none; }
+.uv-mesa { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; margin-top: 14px; }
+#uv:is([data-fase="vacio"], [data-fase="leyendo"]) .uv-mesa { display: none; }
+.uv-visor { position: relative; aspect-ratio: 1; background: #020403; border: 1px solid rgba(var(--acento-rgb), 0.4); }
+.uv-visor canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.uv-sin-3d::after { content: "VISTA 3D NO DISPONIBLE"; position: absolute; inset: 0; display: grid; place-content: center; font-family: var(--f-sistema); color: var(--texto-suave); }
+.uv-modos { margin: 10px 0 0; }
+.uv-mapa canvas { display: block; width: 100%; aspect-ratio: 1; background: #020403; border: 1px solid rgba(var(--acento-rgb), 0.4); }
+.uv-mapa select { width: 100%; margin-top: 10px; font: inherit; color: var(--cromo); background: #020604; border: 1px solid rgba(var(--acento-rgb), 0.4); padding: 8px; }
+.uv-lateral { grid-column: 2; }
+#uv[data-fase="hecho"] .uv-lateral { grid-column: 1 / -1; }
+.uv-datos li { gap: 16px; }
+.uv-datos span:last-child { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.uv-ajustes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 14px; }
+#uv:not([data-fase="hecho"]) :is(.uv-mapa, .uv-modos, .uv-salida, .uv-nota-stl) { display: none; }
+.uv-nota-stl { margin: 14px 0 0; }
+@media (max-width: 760px) { .uv-mesa { grid-template-columns: minmax(0, 1fr); } .uv-lateral { grid-column: 1 !important; } }
